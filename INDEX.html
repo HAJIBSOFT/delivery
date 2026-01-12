@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة التوصيل الذكي</title>
+    <!-- Tailwind CSS للتصميم الاحترافي -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome للأيقونات -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap');
+        body { font-family: 'Tajawal', sans-serif; background-color: #f3f4f6; }
+        .view-section { display: none; }
+        .active-view { display: block; }
+        .loader { border-top-color: #4f46e5; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- شاشة التحميل -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12"></div>
+    </div>
+
+    <!-- الهيدر (يظهر بعد تسجيل الدخول) -->
+    <header id="mainHeader" class="bg-white shadow-md p-4 hidden border-b-4 border-indigo-600">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold text-indigo-700"><i class="fas fa-truck-fast ml-2"></i>نظام التوصيل</h1>
+            <div class="flex items-center gap-4">
+                <span id="userInfo" class="text-sm font-medium text-gray-700"></span>
+                <button onclick="logout()" class="text-red-500 hover:text-red-700 text-sm font-bold">تسجيل خروج</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto p-4 max-w-4xl">
+        
+        <!-- 1. صفحة تسجيل الدخول -->
+        <section id="loginView" class="view-section active-view mt-10">
+            <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto border border-gray-100">
+                <div class="text-center mb-8">
+                    <div class="bg-indigo-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-user-lock text-indigo-600 text-2xl"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-gray-800">تسجيل الدخول</h2>
+                    <p class="text-gray-500">أهلاً بك، يرجى إدخال بياناتك</p>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">اسم المستخدم</label>
+                        <input type="text" id="username" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">كلمة المرور</label>
+                        <input type="password" id="password" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <button onclick="login()" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700 transition duration-300">دخول</button>
+                    <button onclick="switchView('trackView')" class="w-full text-indigo-600 text-sm font-medium mt-4">تتبع طلبك كعميل؟ اضغط هنا</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. لوحة تحكم المدير -->
+        <section id="adminView" class="view-section space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white p-4 rounded-xl shadow border-r-4 border-blue-500 text-center">
+                    <p class="text-gray-500 text-sm">إجمالي الطلبات</p>
+                    <p id="statTotal" class="text-2xl font-bold text-blue-600">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow border-r-4 border-green-500 text-center">
+                    <p class="text-gray-500 text-sm">تم التوصيل</p>
+                    <p id="statDelivered" class="text-2xl font-bold text-green-600">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow border-r-4 border-yellow-500 text-center">
+                    <p class="text-gray-500 text-sm">قيد التوصيل</p>
+                    <p id="statPending" class="text-2xl font-bold text-yellow-600">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <h3 class="font-bold text-lg mb-4 text-gray-800"><i class="fas fa-plus-circle ml-2 text-indigo-600"></i>إضافة طلب جديد</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input id="cName" placeholder="اسم العميل" class="p-3 border rounded-lg focus:ring-2 focus:ring-indigo-400">
+                    <input id="cPhone" placeholder="رقم الهاتف (مثل 9665xxx)" class="p-3 border rounded-lg focus:ring-2 focus:ring-indigo-400">
+                    <input id="cAddress" placeholder="عنوان التوصيل" class="p-3 border rounded-lg focus:ring-2 focus:ring-indigo-400">
+                    <input id="cAmount" type="number" placeholder="المبلغ" class="p-3 border rounded-lg focus:ring-2 focus:ring-indigo-400">
+                    <select id="cMethod" class="p-3 border rounded-lg focus:ring-2 focus:ring-indigo-400">
+                        <option value="الدفع عند الاستلام">الدفع عند الاستلام</option>
+                        <option value="مدفوع مسبقاً">مدفوع مسبقاً</option>
+                    </select>
+                    <select id="cDriver" class="p-3 border rounded-lg focus:ring-2 focus:ring-indigo-400">
+                        <option value="">اختر المندوب...</option>
+                    </select>
+                </div>
+                <button onclick="addOrder()" class="mt-4 w-full bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700">إضافة وإرسال للمندوب</button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+                <table class="w-full text-right text-sm">
+                    <thead class="bg-gray-50 text-gray-600">
+                        <tr>
+                            <th class="p-4">الطلب</th>
+                            <th class="p-4">العميل</th>
+                            <th class="p-4">المندوب</th>
+                            <th class="p-4">الحالة</th>
+                            <th class="p-4">المبلغ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminOrdersTable" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 3. لوحة تحكم المندوب -->
+        <section id="driverView" class="view-section">
+            <h3 class="font-bold text-xl mb-6 flex items-center"><i class="fas fa-clipboard-list ml-2 text-indigo-600"></i>قائمة المهام اليومية</h3>
+            <div id="driverOrdersList" class="space-y-4">
+                <!-- كروت الطلبات هنا -->
+            </div>
+        </section>
+
+        <!-- 4. تتبع العميل -->
+        <section id="trackView" class="view-section">
+            <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto text-center border border-indigo-100">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-700">تتبع حالة طلبك</h2>
+                <input id="trackId" placeholder="أدخل رقم الطلب (مثلاً: ORD123)" class="w-full p-4 border rounded-xl mb-4 text-center text-lg font-bold focus:ring-2 focus:ring-indigo-400 outline-none">
+                <button onclick="trackOrder()" class="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg">بحث عن الطلب</button>
+                <div id="trackResult" class="mt-6 p-4 rounded-xl border-t hidden"></div>
+                <button onclick="switchView('loginView')" class="mt-6 text-gray-500 text-sm underline">العودة لتسجيل الدخول</button>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // --- إعدادات الرابط ---
+        const API_URL = 'https://script.google.com/macros/s/AKfycbwdI4_EyNQY7juRXXX_UEA0QsQzF1L__jKSbGmR8MXMl0SMStFH6i7B78DVom1M3G87yQ/exec'; 
+
+        // --- وظائف الملاحة ---
+        function switchView(viewId) {
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active-view'));
+            document.getElementById(viewId).classList.add('active-view');
+            
+            if (viewId === 'loginView' || viewId === 'trackView') {
+                document.getElementById('mainHeader').classList.add('hidden');
+            } else {
+                document.getElementById('mainHeader').classList.remove('hidden');
+            }
+        }
+
+        function showLoader(show) {
+            document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+        }
+
+        // --- وظائف الحسابات ---
+        async function login() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            if(!user || !pass) return alert("يرجى ملء الحقول");
+
+            showLoader(true);
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'login', username: user, password: pass })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    localStorage.setItem('deliveryUser', JSON.stringify(data));
+                    initDashboard(data);
+                } else {
+                    alert('خطأ في اسم المستخدم أو كلمة المرور');
+                }
+            } catch (e) { alert("حدث خطأ في الاتصال بالسيرفر"); }
+            showLoader(false);
+        }
+
+        function initDashboard(user) {
+            document.getElementById('userInfo').innerText = `${user.name} (${user.role === 'admin' ? 'مدير' : 'مندوب'})`;
+            if (user.role === 'admin') {
+                switchView('adminView');
+                loadAdminData();
+            } else {
+                switchView('driverView');
+                loadDriverOrders();
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('deliveryUser');
+            location.reload();
+        }
+
+        // --- وظائف المدير ---
+        async function loadAdminData() {
+            const resOrders = await fetch(`${API_URL}?action=getOrders`);
+            const orders = await resOrders.json();
+            
+            const resDrivers = await fetch(`${API_URL}?action=getDrivers`);
+            const drivers = await resDrivers.json();
+
+            // ملء قائمة المناديب
+            const driverSelect = document.getElementById('cDriver');
+            driverSelect.innerHTML = '<option value="">اختر المندوب...</option>' + 
+                drivers.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+
+            // الإحصائيات
+            document.getElementById('statTotal').innerText = orders.length;
+            document.getElementById('statDelivered').innerText = orders.filter(o => o.status === 'Delivered').length;
+            document.getElementById('statPending').innerText = orders.filter(o => o.status === 'Pending' || o.status === 'Out for Delivery').length;
+
+            // الجدول
+            const table = document.getElementById('adminOrdersTable');
+            table.innerHTML = orders.reverse().map(o => `
+                <tr class="hover:bg-gray-50 transition">
+                    <td class="p-4 font-bold text-indigo-600">${o.id}</td>
+                    <td class="p-4">${o.customerName}</td>
+                    <td class="p-4 text-gray-600">${o.driverId}</td>
+                    <td class="p-4"><span class="px-2 py-1 rounded text-xs ${getStatusClass(o.status)}">${o.status}</span></td>
+                    <td class="p-4 font-bold">${o.amount} ريال</td>
+                </tr>
+            `).join('');
+        }
+
+        async function addOrder() {
+            const data = {
+                action: 'addOrder',
+                customerName: document.getElementById('cName').value,
+                customerPhone: document.getElementById('cPhone').value,
+                address: document.getElementById('cAddress').value,
+                amount: document.getElementById('cAmount').value,
+                paymentMethod: document.getElementById('cMethod').value,
+                driverId: document.getElementById('cDriver').value
+            };
+
+            if(!data.customerName || !data.driverId) return alert("يرجى إكمال البيانات");
+
+            showLoader(true);
+            await fetch(API_URL, { method: 'POST', body: JSON.stringify(data) });
+            showLoader(false);
+            alert("تم إضافة الطلب بنجاح");
+            loadAdminData();
+        }
+
+        // --- وظائف المندوب ---
+        async function loadDriverOrders() {
+            const user = JSON.parse(localStorage.getItem('deliveryUser'));
+            const res = await fetch(`${API_URL}?action=getOrders`);
+            const orders = await res.json();
+            
+            const myOrders = orders.filter(o => o.driverId == user.id).reverse();
+            const container = document.getElementById('driverOrdersList');
+            
+            if(myOrders.length === 0) {
+                container.innerHTML = `<div class="text-center p-10 text-gray-400">لا يوجد طلبات مسندة إليك حالياً</div>`;
+                return;
+            }
+
+            container.innerHTML = myOrders.map(order => `
+                <div class="bg-white rounded-2xl shadow-md p-5 border-r-8 ${getStatusBorder(order.status)}">
+                    <div class="flex justify-between mb-3">
+                        <span class="text-xs font-bold text-gray-400">${order.id}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${getStatusClass(order.status)}">${order.status}</span>
+                    </div>
+                    <h4 class="text-xl font-bold text-gray-800 mb-1">${order.customerName}</h4>
+                    <p class="text-gray-600 text-sm mb-3"><i class="fas fa-map-marker-alt ml-1"></i>${order.address}</p>
+                    
+                    <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg mb-4">
+                        <div>
+                            <p class="text-xs text-gray-500">المبلغ المطلوب</p>
+                            <p class="font-bold text-indigo-700">${order.amount} ريال</p>
+                        </div>
+                        <div class="text-left">
+                            <p class="text-xs text-gray-500">طريقة الدفع</p>
+                            <p class="font-medium text-gray-700 text-xs">${order.paymentMethod}</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <a href="https://wa.me/${order.customerPhone}" target="_blank" class="flex items-center justify-center bg-green-500 text-white p-3 rounded-xl font-bold shadow-sm">
+                            <i class="fab fa-whatsapp ml-2 text-xl"></i> واتساب
+                        </a>
+                        <select onchange="updateStatus('${order.id}', this.value)" class="bg-white border-2 border-indigo-100 p-3 rounded-xl text-sm font-bold outline-none focus:border-indigo-500">
+                            <option value="">تحديث الحالة</option>
+                            <option value="Out for Delivery">خارج للتوصيل</option>
+                            <option value="Delivered">تم التوصيل ✅</option>
+                            <option value="Cancelled">تم الإلغاء ❌</option>
+                            <option value="Wrong Location">الموقع خاطئ 📍</option>
+                        </select>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function updateStatus(orderId, newStatus) {
+            if(!newStatus) return;
+            let reason = "";
+            if (['Cancelled', 'Wrong Location'].includes(newStatus)) {
+                reason = prompt("يرجى ذكر السبب (اختياري):");
+            }
+
+            showLoader(true);
+            await fetch(API_URL, {
+                method: 'POST',
+                body: JSON.stringify({ action: 'updateStatus', orderId, status: newStatus, reason })
+            });
+            showLoader(false);
+            loadDriverOrders();
+        }
+
+        // --- وظيفة تتبع العميل ---
+        async function trackOrder() {
+            const id = document.getElementById('trackId').value.trim();
+            if(!id) return alert("يرجى إدخال رقم الطلب");
+
+            showLoader(true);
+            const res = await fetch(`${API_URL}?action=getOrders`);
+            const orders = await res.json();
+            const order = orders.find(o => o.id === id);
+            showLoader(false);
+
+            const resultDiv = document.getElementById('trackResult');
+            resultDiv.classList.remove('hidden');
+
+            if(order) {
+                resultDiv.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="text-sm text-gray-500">حالة الطلب الحالية:</div>
+                        <div class="text-xl font-bold text-indigo-600">${order.status}</div>
+                        <div class="bg-indigo-50 p-3 rounded-lg text-sm">
+                            عنوانك: ${order.address}<br>
+                            المبلغ: ${order.amount} ريال
+                        </div>
+                        ${order.reason ? `<div class="text-red-500 text-xs text-right italic">سبب التحديث: ${order.reason}</div>` : ''}
+                    </div>
+                `;
+            } else {
+                resultDiv.innerHTML = `<p class="text-red-500 font-bold">عذراً، لم نجد طلباً بهذا الرقم</p>`;
+            }
+        }
+
+        // --- أدوات مساعدة ---
+        function getStatusClass(status) {
+            switch(status) {
+                case 'Delivered': return 'bg-green-100 text-green-700';
+                case 'Pending': return 'bg-yellow-100 text-yellow-700';
+                case 'Out for Delivery': return 'bg-blue-100 text-blue-700';
+                case 'Cancelled': return 'bg-red-100 text-red-700';
+                default: return 'bg-gray-100 text-gray-700';
+            }
+        }
+
+        function getStatusBorder(status) {
+            switch(status) {
+                case 'Delivered': return 'border-green-500';
+                case 'Out for Delivery': return 'border-blue-500';
+                case 'Cancelled': return 'border-red-500';
+                default: return 'border-yellow-500';
+            }
+        }
+
+        // التحقق من الجلسة عند فتح الصفحة
+        window.onload = () => {
+            const user = localStorage.getItem('deliveryUser');
+            if (user) initDashboard(JSON.parse(user));
+        };
+    </script>
+</body>
+</html>
