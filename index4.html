@@ -247,11 +247,19 @@
             } catch(e) {}
         }
 
-        function showLocalNotification(title, body) {
-            if (Notification.permission === "granted") {
-                new Notification(title, { body, icon: "https://cdn-icons-png.flaticon.com/512/2343/2343894.png" });
-            }
-        }
+function showLocalNotification(title, body) {
+    if (Notification.permission === "granted") {
+        // التحقق من وجود الـ Service Worker وإرسال الإشعار من خلاله
+        navigator.serviceWorker.ready.then((registration) => {
+            registration.showNotification(title, {
+                body: body,
+                icon: "https://cdn-icons-png.flaticon.com/512/2343/2343894.png",
+                vibrate: [200, 100, 200], // اهتزاز الهاتف
+                badge: "https://cdn-icons-png.flaticon.com/512/2343/2343894.png"
+            });
+        });
+    }
+}
 
         async function updateStatus(orderId, newStatus) {
             if(!newStatus) return;
